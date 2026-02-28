@@ -1,0 +1,1798 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    
+    <!-- SEO Meta Tags -->
+    <title>3D Cyber Gallery - My Artworks Collection</title>
+    <meta name="description" content="3D空間に広がるデジタルアートギャラリー。全40作品を展示中。">
+    <meta name="keywords" content="3Dギャラリー, WebGL, Three.js, アートポートフォリオ, 写真展">
+    <meta name="author" content="Artist Name">
+    
+    <!-- OGP Settings -->
+    <meta property="og:title" content="3D Cyber Gallery">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://i.ibb.co/R4CMhX5T/image-1.jpg">
+    
+    <style>
+        :root {
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff0055;
+            --neon-purple: #bc13fe;
+            --bg-color: #020408;
+            --panel-bg: rgba(2, 6, 12, 0.85);
+            /* インタラクションヒント用の色（青系に変更） */
+            --hint-color: #00f3ff; 
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: 'Courier New', Courier, monospace;
+            color: var(--neon-cyan);
+            touch-action: none; 
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        /* フォーカス時の背景画像レイヤー */
+        #focused-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1; 
+            background-size: cover;
+            background-position: center;
+            filter: blur(8px) brightness(0.6);
+            opacity: 0;
+            transition: opacity 1.5s ease;
+            pointer-events: none;
+        }
+        #focused-bg.active {
+            opacity: 1;
+        }
+        
+        /* UIレイヤー */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: var(--neon-cyan);
+            background: var(--panel-bg);
+            padding: 15px;
+            border: 1px solid var(--neon-cyan);
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.2);
+            border-left: 5px solid var(--neon-pink);
+            border-radius: 2px;
+            font-size: 14px;
+            font-weight: bold;
+            pointer-events: auto;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            backdrop-filter: blur(4px);
+        }
+        h2 {
+            margin: 0 0 10px 0;
+            font-size: 18px;
+            letter-spacing: 2px;
+            color: var(--neon-pink);
+            text-shadow: 0 0 8px var(--neon-pink);
+        }
+        p { margin: 5px 0; }
+
+        /* インタラクションヒント */
+        #interaction-hint {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 25;
+        }
+        #interaction-hint.active {
+            opacity: 1;
+        }
+        .hint-box {
+            border: 2px solid var(--hint-color);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px 30px;
+            color: var(--hint-color);
+            font-weight: bold;
+            font-size: 16px;
+            letter-spacing: 2px;
+            box-shadow: 0 0 20px var(--hint-color);
+            animation: blink 1s infinite alternate;
+            position: relative;
+        }
+        .hint-box::before, .hint-box::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border: 2px solid #fff;
+            transition: all 0.3s;
+        }
+        .hint-box::before { top: -5px; left: -5px; border-right: none; border-bottom: none; }
+        .hint-box::after { bottom: -5px; right: -5px; border-left: none; border-top: none; }
+
+        @keyframes blink {
+            0% { opacity: 0.8; transform: scale(1); box-shadow: 0 0 10px var(--hint-color); }
+            100% { opacity: 1; transform: scale(1.05); box-shadow: 0 0 30px var(--hint-color); }
+        }
+        .hint-sub {
+            font-size: 12px;
+            color: #fff;
+            margin-top: 5px;
+            letter-spacing: 1px;
+            text-shadow: 0 0 5px rgba(255,255,255,0.5);
+        }
+
+        /* SEO用コンテンツコンテナ */
+        #gallery-source-data {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            margin: -1px;
+            padding: 0;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        /* メニューボタン */
+        #menu-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid var(--neon-cyan);
+            border-radius: 50%;
+            cursor: pointer;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.4);
+            z-index: 20;
+            transition: all 0.3s;
+        }
+        #menu-btn:hover { 
+            transform: scale(1.1); 
+            background: var(--neon-cyan);
+            box-shadow: 0 0 25px var(--neon-cyan);
+        }
+        #menu-btn span {
+            display: block;
+            width: 24px;
+            height: 2px;
+            background: #fff;
+            position: relative;
+        }
+        #menu-btn span::before, #menu-btn span::after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: #fff;
+            left: 0;
+        }
+        #menu-btn span::before { top: -8px; }
+        #menu-btn span::after { top: 8px; }
+        #menu-btn:hover span, 
+        #menu-btn:hover span::before, 
+        #menu-btn:hover span::after {
+            background: #000;
+        }
+
+        /* サムネイルメニュー */
+        #menu-overlay {
+            position: absolute;
+            top: 0;
+            right: -400px;
+            width: 340px;
+            max-width: 80vw;
+            height: 100%;
+            background: rgba(5, 10, 15, 0.95);
+            border-left: 2px solid var(--neon-pink);
+            box-shadow: -5px 0 30px rgba(255, 0, 85, 0.3);
+            backdrop-filter: blur(10px);
+            transition: right 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+            pointer-events: auto;
+            display: flex;
+            flex-direction: column;
+            z-index: 15;
+        }
+        #menu-overlay.active {
+            right: 0;
+        }
+        #menu-header {
+            padding: 20px;
+            color: var(--neon-pink);
+            font-size: 20px;
+            border-bottom: 1px solid rgba(255, 0, 85, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-shadow: 0 0 8px rgba(255,0,85,0.6);
+            letter-spacing: 2px;
+        }
+        #close-btn {
+            cursor: pointer;
+            font-size: 24px;
+            color: #fff;
+            padding: 10px;
+            transition: color 0.3s;
+        }
+        #close-btn:hover { color: var(--neon-cyan); }
+
+        #thumb-grid {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            -webkit-overflow-scrolling: touch;
+        }
+        #thumb-grid::-webkit-scrollbar { width: 6px; }
+        #thumb-grid::-webkit-scrollbar-track { background: #000; }
+        #thumb-grid::-webkit-scrollbar-thumb { background: var(--neon-cyan); border-radius: 3px; }
+
+        .thumb-item {
+            aspect-ratio: 4/3;
+            background: #000;
+            border: 1px solid #333;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        .thumb-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0.6;
+            transition: opacity 0.3s;
+            filter: grayscale(80%);
+        }
+        .thumb-item:hover {
+            border-color: var(--neon-cyan);
+            box-shadow: 0 0 15px var(--neon-cyan);
+            transform: translateY(-2px);
+            z-index: 1;
+        }
+        .thumb-item:hover img { 
+            opacity: 1; 
+            filter: grayscale(0%);
+        }
+        
+        .thumb-number {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            background: var(--neon-cyan);
+            color: #000;
+            font-size: 10px;
+            padding: 2px 6px;
+            font-weight: bold;
+        }
+
+        /* レイアウト切り替えコントロール */
+        #layout-controls {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            z-index: 20;
+            pointer-events: auto;
+            background: rgba(0, 5, 10, 0.7);
+            padding: 10px 20px;
+            border-radius: 40px;
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            backdrop-filter: blur(5px);
+        }
+        .layout-btn {
+            width: 44px;
+            height: 44px;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--neon-cyan);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            color: var(--neon-cyan);
+            position: relative;
+        }
+        .layout-btn:hover {
+            transform: scale(1.15);
+            background: rgba(0, 243, 255, 0.2);
+            box-shadow: 0 0 15px var(--neon-cyan);
+            color: #fff;
+            border-color: #fff;
+        }
+        .layout-btn.active {
+            background: var(--neon-cyan);
+            color: #000;
+            border-color: #fff;
+            transform: scale(1.2);
+            box-shadow: 0 0 25px var(--neon-cyan);
+        }
+        .layout-btn svg {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+        /* ツールチップ */
+        .layout-btn::after {
+            content: attr(data-label);
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--neon-pink);
+            color: #fff;
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 9px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+            white-space: nowrap;
+            box-shadow: 0 0 10px var(--neon-pink);
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+        .layout-btn:hover::after { opacity: 1; }
+
+        /* ポップアップモーダル */
+        #modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            backdrop-filter: blur(8px);
+        }
+        #modal.active { opacity: 1; pointer-events: auto; }
+        
+        #modal-content {
+            width: 90%;
+            max-width: 800px;
+            height: 85vh;
+            background: rgba(5, 10, 15, 0.95);
+            border: 1px solid var(--neon-cyan);
+            padding: 0;
+            border-radius: 4px;
+            box-shadow: 0 0 60px rgba(0, 243, 255, 0.2);
+            transform: scale(0.95);
+            transition: transform 0.3s;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #modal.active #modal-content { transform: scale(1); }
+        
+        #modal-image-container {
+            flex-shrink: 0;
+            width: 100%;
+            height: 60%;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-bottom: 1px solid var(--neon-cyan);
+            position: relative;
+        }
+        #modal-image {
+            max-width: 100%;
+            max-height: 100%;
+            display: block;
+            object-fit: contain;
+        }
+        #modal-text-container {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+            background: linear-gradient(to bottom, rgba(10, 20, 30, 1), rgba(5, 10, 15, 1));
+            color: #ddd;
+            position: relative;
+        }
+        /* 走査線エフェクト */
+        #modal-text-container::before {
+            content: "";
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 2px,
+                rgba(0, 243, 255, 0.03) 3px
+            );
+            pointer-events: none;
+        }
+
+        #modal-title {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--neon-cyan);
+            margin-bottom: 15px;
+            border-bottom: 2px solid var(--neon-pink);
+            display: inline-block;
+            padding-bottom: 5px;
+            text-shadow: 0 0 8px rgba(0, 243, 255, 0.6);
+            letter-spacing: 2px;
+        }
+        #modal-desc {
+            font-size: 15px;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            color: #ccc;
+            font-family: sans-serif;
+        }
+
+        /* YouTubeボタン */
+        #modal-youtube-link {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: rgba(255, 0, 0, 0.1);
+            border: 1px solid #ff0000;
+            color: #ff0000;
+            text-decoration: none;
+            font-weight: bold;
+            border-radius: 4px;
+            transition: all 0.3s;
+            text-shadow: 0 0 5px #ff0000;
+            box-shadow: 0 0 10px rgba(255, 0, 0, 0.1);
+            font-family: 'Courier New', Courier, monospace;
+            letter-spacing: 1px;
+        }
+        #modal-youtube-link:hover {
+            background: rgba(255, 0, 0, 0.8);
+            color: #fff;
+            box-shadow: 0 0 20px #ff0000;
+        }
+
+        #modal-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #fff;
+            font-size: 24px;
+            cursor: pointer;
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--neon-pink);
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            transition: all 0.3s;
+        }
+        #modal-close:hover {
+            background: var(--neon-pink);
+            box-shadow: 0 0 15px var(--neon-pink);
+            transform: rotate(90deg);
+        }
+
+        canvas { display: block; }
+    </style>
+</head>
+<body>
+    <!-- SEO & データソース -->
+    <section id="gallery-source-data">
+        <h1>My Artworks Collection</h1>
+        
+        <article data-index="1" data-image-url="https://i.ibb.co/R4CMhX5T/image-1.jpg" data-youtube-url="https://youtu.be/iN-esgBZI4Q"><h3>8th wall 初制作記念ビデオ</h3><p>Niantecの8thWallというARソフトを使って、クリスマスARを作ってみました。初めてだったのでドタバタでしたが、すてきな作品になりました！
+また、vspにエラーが出ていて、途中で別の場所にARが移動しちゃうハプニングも！　人がちゃんと一緒に入れるようにするには、その分の空白が必要だと学びました。</p></article>
+        <article data-index="2" data-image-url="https://i.ibb.co/NgC1b5qr/image-2.jpg" data-youtube-url="https://youtu.be/zvtH2SjrsAQ"><h3>アバターをQuestでMedium対応成功✌️</h3><p>自作アバターをVRCでQuestMedium対応したくて頑張りましたあ。できた〜！！
+もこもこテクスチャはFreepik様。</p></article>
+        <article data-index="3" data-image-url="https://i.ibb.co/LzWfnqN6/image-3.jpg" data-youtube-url="https://youtu.be/1Lytm2nwfVE"><h3>カナシキナミダ</h3><p>梅雨の季節。ローなテンションで「雨」を描きました。
+人の顔を描くのが段々うまくなっている気がします。引きつづき練習あるのみ～。
+＃OpenBrush</p></article>
+        <article data-index="4" data-image-url="https://i.ibb.co/WwPZLLY/image-4.jpg" data-youtube-url="https://youtu.be/6kGXDEBiHUY"><h3>clusterみかんアバター初披露</h3><p>cluster用にかわいいアバターを作ろうと勉強しています。
+今回はみかんをこさえたのでお披露目です。
+ボディにウエイトがかかると、みかんの丸さがつぶれてかわいくないので、やむなく手足だけにウエイトをかけました。手足がボディから離れるときもあるのですが、これはこれでかわいいかなー？と思っています。
+clusterで見かけたときに、声かけてもらえたら嬉しいです。</p></article>
+        <article data-index="5" data-image-url="https://i.ibb.co/8L20NSv2/image-5.jpg" data-youtube-url="https://youtu.be/mYScFch7AIg"><h3>Happy Halloween！</h3><p>ハロウィン動画を作りました！
+blenderでてこずってぎりぎりになってしまいました笑</p></article>
+        
+        <article data-index="6" data-image-url="https://i.ibb.co/cXSVjd0g/image-6.jpg" data-youtube-url="https://youtu.be/BePsbC0ADMM"><h3>AR in Artistic Studio LaLaLa TOKYO</h3><p>人形作家ナカソネヒロシさんの個展で、ナカソネさんの人形からARを制作しました。</p></article>
+        <article data-index="7" data-image-url="https://i.ibb.co/4wZ4VJq8/image-7.jpg" data-youtube-url="https://youtu.be/BePsbC0ADMM"><h3>AR in Artistic Studio LaLaLa TOKYO</h3><p>人形作家ナカソネヒロシさんの個展で、ナカソネさんの人形からARを制作しました。</p></article>
+        
+        <article data-index="8" data-image-url="https://i.ibb.co/Lhp6VZFy/image-8.jpg" data-youtube-url="https://youtu.be/NgBoZbyyHf8"><h3>クラゲの森</h3><p>水族館でクラゲの水槽を見て感動したときの記憶を掘りおこして制作しました。
+VRの中で大画面で見たら、まるでクラゲの水槽の中にいるみたいで不思議♪
+#openbrush</p></article>
+        
+        <article data-index="9" data-image-url="https://i.ibb.co/cMnkk8G/image-9.jpg" data-youtube-url=""><h3>乾電池でしゅっぽっぽ</h3><p>テーマが乾電池だったので、30分で描きました。
+#OpenBrush</p></article>
+        
+        <article data-index="10" data-image-url="https://i.ibb.co/rGLrZxgb/image-10.jpg" data-youtube-url="https://youtu.be/nEFv_P0MHJI"><h3>球体がぐるぐる</h3><p>ryuunackと一緒に書いたOpenBrushお絵かき。球体の作り方を初めて知って嬉しくなってたくさん書いてしまいました笑</p></article>
+        
+        <article data-index="11" data-image-url="https://i.ibb.co/JjcZww85/image-11.jpg" data-youtube-url="https://youtu.be/tQ5cJALdIHM"><h3>絵本『私が死んだ後で』ワールド映像</h3><p>MultiBrushで描いた絵本の世界を動画にしました。
+宇宙を旅するような世界観をお楽しみください。
+
+絵本『私が死んだ後で』はArquetとAmazonで発売中です。</p></article>
+        <article data-index="12" data-image-url="https://i.ibb.co/1fqNnKX2/image-12.jpg" data-youtube-url="https://youtu.be/tQ5cJALdIHM"><h3>絵本『私が死んだ後で』ワールド映像</h3><p>MultiBrushで描いた絵本の世界を動画にしました。
+宇宙を旅するような世界観をお楽しみください。
+
+絵本『私が死んだ後で』はArquetとAmazonで発売中です。</p></article>
+        
+        <article data-index="13" data-image-url="https://i.ibb.co/1fNV1xc3/image-13.jpg" data-youtube-url="https://youtu.be/SJjROD42Rnk"><h3>光る女子</h3><p>VRAAのお題が「光」だったので、人を描く練習兼ねて描きました。
+人の顔をここまできちんと描いたのは初めて。すごく時間かかったけど、理解出来た気がしてる。
+
+#VRAA  #OpenBrush</p></article>
+        <article data-index="14" data-image-url="https://i.ibb.co/hJDHVsdr/image-14.jpg" data-youtube-url="https://youtu.be/zUJgQIFlC6Y"><h3>Herajika&Reffusion</h3><p>OpenBrushでヘラジカを書いてSTYLYでアップロード。さらにReffusionで曲を作ってみました。</p></article>
+        <article data-index="15" data-image-url="https://i.ibb.co/chXt3cPJ/image-15.jpg" data-youtube-url="https://youtu.be/Xh77f7Ru0SE"><h3>冬の訪れ</h3><p>北海道の冬の始まりをイメージして、OpenBrushでつくりました。
+網走で見かけたニポポ人形がコロボックルのサイズで草の中で冬の訪れを迎え入れようとしています。</p></article>
+        
+        <article data-index="16" data-image-url="https://i.ibb.co/kgND4sLF/image-16.jpg" data-youtube-url="https://youtu.be/eUPNUOYqFWA"><h3>登竜門</h3><p>北海道の秋、夕焼けに染まる空の下。
+力強く滝をのぼる鮭たちの姿を、VRの筆で描き出しました。
+
+“登竜門”という言葉には、困難に立ち向かいながら成長する象徴的な意味が込められています。
+この作品でも、輝く水しぶきとともに、一尾一尾の意志が空間に息づいています。
+
+Tilt Brush（Open Brush）を使って描いた、共同制作の立体絵画です。
+ぜひ、あたたかい秋の光と、水の力強さを感じてください。
+
+🎧 制作：okaki5959 ＆ ryuunack
+🖌 使用ツール：Open Brush（VRペイント）</p></article>
+        <article data-index="17" data-image-url="https://i.ibb.co/SXcWq7GY/image-17.jpg" data-youtube-url="https://youtu.be/eUPNUOYqFWA"><h3>登竜門</h3><p>北海道の秋、夕焼けに染まる空の下。
+力強く滝をのぼる鮭たちの姿を、VRの筆で描き出しました。
+
+“登竜門”という言葉には、困難に立ち向かいながら成長する象徴的な意味が込められています。
+この作品でも、輝く水しぶきとともに、一尾一尾の意志が空間に息づいています。
+
+Tilt Brush（Open Brush）を使って描いた、共同制作の立体絵画です。
+ぜひ、あたたかい秋の光と、水の力強さを感じてください。
+
+🎧 制作：okaki5959 ＆ ryuunack
+🖌 使用ツール：Open Brush（VRペイント）</p></article>
+        
+        <article data-index="18" data-image-url="https://i.ibb.co/sp5Yj7Mw/image-18.jpg" data-youtube-url="https://youtu.be/M5mtm6XBOSw"><h3>コロボックルのゆきがっせん</h3><p>コロボックルたちがわいわいにぎやか、雪がっせん！
+これは、OpenBrushのマルチプレイモードで描いた、小さな小さな物語。
+
+同じ顔をしているのに個性は様々。
+雪遊びに夢中なかわいらしい小人たちの映像をお楽しみください。
+
+VRアート制作：ryuunack & okaki5959</p></article>
+        <article data-index="19" data-image-url="https://i.ibb.co/nq8HVBtv/image-19.jpg" data-youtube-url="https://youtu.be/YCSFB4ZcG9k"><h3>まきばでのんびり</h3><p>のどかな草原、見上げる牛と羊。そのあいだを風のようにすり抜ける鳥。
+これは、OpenBrushのマルチプレイモードで描いた、小さな飛行の物語。
+
+視点はなんと“鳥目線”！
+俯瞰から始まり、草むらすれすれの低空飛行まで、爽快感たっぷりのかわいらしい映像をお楽しみください。
+
+VRアート制作：ryuunack & okaki5959</p></article>
+        
+        <article data-index="20" data-image-url="https://i.ibb.co/fzwvMcqT/image-20.jpg" data-youtube-url=""><h3>きのことキタキツネ</h3><p>北海道の秋をテーマに、キタキツネとカラフルなキノコをOpenBrushで描きました。</p></article>
+        
+        <article data-index="21" data-image-url="https://i.ibb.co/RGbVwktC/image-21.jpg" data-youtube-url="https://youtu.be/t3qvCcrc8-0"><h3>キタキツネとラベンダー</h3><p>OpenBrushにマルチモードが入ったので、ryuunackとokaki5959で共作しました。
+北海道のキタキツネとラベンダーをモチーフにしたプチワールドです。</p></article>
+        
+        <article data-index="22" data-image-url="https://i.ibb.co/d4VWnTyD/image-22.jpg" data-youtube-url="https://youtube.com/shorts/S0dIRUK8V-0?feature=share"><h3>いバラのみち</h3><p>自由を選んだその先にあったのは、トゲだらけの現実だった。
+
+ツタに囚われた少女、崩れかけた城、ステンドグラスを透ける光。
+この映像は、OpenBrushで手描きした3D空間をベースに、自ら構成・演出した作品です。
+ボカロバラード『いバラのみち』と共に、内省と再生の物語を描いています。</p></article>
+        <article data-index="23" data-image-url="https://i.ibb.co/vCFLZSbC/image-23.jpg" data-youtube-url="https://youtube.com/shorts/S0dIRUK8V-0?feature=share"><h3>いバラのみち</h3><p>自由を選んだその先にあったのは、トゲだらけの現実だった。
+
+ツタに囚われた少女、崩れかけた城、ステンドグラスを透ける光。
+この映像は、OpenBrushで手描きした3D空間をベースに、自ら構成・演出した作品です。
+ボカロバラード『いバラのみち』と共に、内省と再生の物語を描いています。</p></article>
+        
+        <article data-index="24" data-image-url="https://i.ibb.co/wNZCCv62/image-24.jpg" data-youtube-url="https://youtu.be/L2JW5raROG0"><h3>桜しりとり</h3><p>桜の木の中にあるアイテムは「さくら」から始まり「さくら」で終わるものが置かれています。
+どんな順番で並べればしりとりが完成するかな？
+
+#OpenBrush #blender</p></article>
+        <article data-index="25" data-image-url="https://i.ibb.co/LMyLR3C/image-25.jpg" data-youtube-url="https://youtu.be/L2JW5raROG0"><h3>桜しりとり</h3><p>桜の木の中にあるアイテムは「さくら」から始まり「さくら」で終わるものが置かれています。
+どんな順番で並べればしりとりが完成するかな？
+
+#OpenBrush #blender</p></article>
+        
+        <article data-index="26" data-image-url="https://i.ibb.co/0RwXBxkD/image-26.jpg" data-youtube-url="https://youtu.be/QLpaTKKLv3Q"><h3>IceSea</h3><p>暑い夏の避暑ということで、氷の海を描いてみました。
+クリオネをぷかぷかさせつつ、冷たーい海をお散歩しましょ。
+#OpenBrush</p></article>
+        <article data-index="27" data-image-url="https://i.ibb.co/p6PG2yk7/image-27.jpg" data-youtube-url="https://youtu.be/KZm3tuUERmo"><h3>Summer Sky</h3><p>OpenBrushで夏空に浮かぶ入道雲を描いてみました。３Dお絵描きなので、あとからライティングで雲のでこぼこした感じが出るように粘れるのが面白いなと思いました。</p></article>
+        <article data-index="28" data-image-url="https://i.ibb.co/Wp71PMzJ/image-28.jpg" data-youtube-url="https://youtu.be/MDxrODgyZEw"><h3>ウォーリーの不思議な旅</h3><p>OpenBrushで始めての人体錬成をしてみました。動物よりも人間はかくのが難しかったです。これでも３回まるまる書き直しました。</p></article>
+        <article data-index="29" data-image-url="https://i.ibb.co/GvvjFrW5/image-29.jpg" data-youtube-url="https://youtu.be/lWycam9SZCs"><h3>Kyoto Girl for Twitter</h3><p>平安時代の京都で、女の子たちがラノベやボカロ、マンガを楽しむ文化が始まった。その文化は現代に続いている。最新の文化であるVRartで平安を表現し時代をつなげてみました。
+#OpenBrush </p></article>
+        <article data-index="30" data-image-url="https://i.ibb.co/p6zQnXmD/image-30.jpg" data-youtube-url="https://youtu.be/gcVeBrIaIus"><h3>梅が咲く</h3><p>寒い冬に、誰より早く春の訪れを知らせる薫り高い梅の花。これからますます寒くなるので、この厳しさの後にこんな季節の訪れがあることを忘れないように。</p></article>
+        <article data-index="31" data-image-url="https://i.ibb.co/CpmFH1v3/image-31.jpg" data-youtube-url="https://youtu.be/xHXrxu-fzaY"><h3>Fish</h3><p>魚が泳ぐ様子を表現してみました。水の色を変える方法で結構悩みました。
+#OpenBrush</p></article>
+        <article data-index="32" data-image-url="https://i.ibb.co/Y7H1LMWz/image-32.jpg" data-youtube-url="https://youtu.be/7PBXDfIXoyA"><h3>summer nap</h3><p>暑い夏はぷかぷか水の上でお昼寝するのが気持ちいいよね～。
+そんな気持ちで３Dお絵描きしてみました。
+
+使用ツール：OpenBrush</p></article>
+        <article data-index="33" data-image-url="https://i.ibb.co/qLZB5D8V/image-33.jpg" data-youtube-url="https://youtu.be/-cwnnV7HgFM"><h3>moon lab</h3><p>月を実験で生むとしたらどんなところで作るんだろう？　という妄想の作品です。
+カメラパスを初めてまともに使えるようになったので、個人的に記念作品です。
+＃OpenBrush</p></article>
+        <article data-index="34" data-image-url="https://i.ibb.co/fYx2tSqM/image-34.jpg" data-youtube-url="https://youtu.be/mRSCZPT7bwI"><h3>egg</h3><p>現在執筆中の小説のイメージに合わせて３Dでお絵描きしました。カメラパスにだいぶ慣れてきたような気がします。
+＃OpenBrush</p></article>
+        
+        <article data-index="35" data-image-url="https://i.ibb.co/nMsS9VCk/image-35.jpg" data-youtube-url="https://youtu.be/mxH9PWxoQWU"><h3>A girl</h3><p>金を使うというテーマだったので、金の装飾品を描いてみました。
+#OpenBrush</p></article>
+        <article data-index="36" data-image-url="https://i.ibb.co/wFKVHDb6/image-36.jpg" data-youtube-url="https://youtu.be/mxH9PWxoQWU"><h3>A girl</h3><p>金を使うというテーマだったので、金の装飾品を描いてみました。
+#OpenBrush</p></article>
+        
+        <article data-index="37" data-image-url="https://i.ibb.co/XxWQJGB1/image-37.jpg" data-youtube-url="https://youtu.be/tXPAZ_1r3Jk"><h3>エルシノア</h3><p>昭和48年（1973年）5月に発売された公道走行可能なオフロードスポーツバイクを３Dの世界に招いてみました。
+タンクの水色の線とメーターが可愛い。エルシノアのことは最近初めて知りましたが、取り回しよさそうだし、今売ってたら欲しいかも笑
+スピード感で「風」を感じてもらえたら嬉しいです。
+
+OpenBrush</p></article>
+        <article data-index="38" data-image-url="https://i.ibb.co/nq4R49Jq/image-38.jpg" data-youtube-url="https://youtu.be/_V_WoP7sSTk"><h3>ニャンカン先生</h3><p>OpenBrushで描いたファンアートです。毛並みを作るのに結構時間がかかって大変でした。
+#OpenBrush</p></article>
+        <article data-index="39" data-image-url="https://i.ibb.co/DP918Qrc/image-39.jpg" data-youtube-url="https://youtu.be/UU5OCB3VZQ8"><h3>flower</h3><p>花の描き方がわからなくて右往左往しているときに、「ひよこ師匠」様からアドバイスいただき、自分的最高な仕上がりの花を描くことができました。感動したなあ。。。
+#OpenBrush</p></article>
+        <article data-index="40" data-image-url="https://i.ibb.co/sdyB2p7n/image-40.jpg" data-youtube-url="https://youtu.be/jFoA6hzv4ZM"><h3>30secTilt鳴</h3><p>30秒でイラストを描くチャレンジ。OpenBrushを使用。</p></article>
+    </section>
+
+    <!-- 背景ボカシレイヤー -->
+    <div id="focused-bg"></div>
+
+    <!-- UI Layer -->
+    <div id="ui-layer">
+        <div id="info">
+            <h2>CYBER SPIRAL</h2>
+            <p>Tap: Select</p>
+            <p>Idle: Auto Mode</p>
+        </div>
+        
+        <div id="menu-btn"><span></span></div>
+        
+        <div id="menu-overlay">
+            <div id="menu-header">
+                <span>DATABASE</span>
+                <span id="close-btn">×</span>
+            </div>
+            <div id="thumb-grid"></div>
+        </div>
+
+        <!-- インタラクションヒント -->
+        <div id="interaction-hint">
+            <div class="hint-box">
+                TARGET LOCKED<br>TAP TO OPEN
+            </div>
+            <div class="hint-sub">ACCESSING DATA...</div>
+        </div>
+        
+        <!-- レイアウト切り替えボタン -->
+        <div id="layout-controls">
+            <!-- SPIRAL -->
+            <div class="layout-btn" data-layout="spiral" data-label="SPIRAL">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm0-14c-3.31 0-6 2.69-6 6s2.69 6 6 6 6-2.69 6-6-2.69-6-6-6zm0 10c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4z"/></svg>
+            </div>
+            <!-- CYLINDER -->
+            <div class="layout-btn" data-layout="cylinder" data-label="CYLINDER">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 4.24 2 7v10c0 2.76 4.48 5 10 5s10-2.24 10-5V7c0-2.76-4.48-5-10-5zm0 3c4.54 0 8 1.58 8 2s-3.46 2-8 2-8-1.58-8-2 3.46-2 8-2zm0 15c-4.54 0-8-1.58-8-2v-2.19c2.1.86 4.88 1.34 8 1.34s5.9-.48 8-1.34V18c0 .42-3.46 2-8 2z"/></svg>
+            </div>
+            <!-- CIRCLE -->
+            <div class="layout-btn" data-layout="circle" data-label="CIRCLE">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
+            </div>
+            <!-- CASCADE -->
+            <div class="layout-btn" data-layout="cascade" data-label="CASCADE">
+                <svg viewBox="0 0 24 24"><path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg>
+            </div>
+            <!-- SPHERE -->
+            <div class="layout-btn" data-layout="sphere" data-label="SPHERE">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+            </div>
+        </div>
+
+        <div id="modal">
+            <div id="modal-content">
+                <span id="modal-close">×</span>
+                <div id="modal-image-container">
+                    <img id="modal-image" src="" alt="Selected Artwork">
+                </div>
+                <div id="modal-text-container">
+                    <div id="modal-title">タイトル</div>
+                    <div id="modal-desc">ここに説明文が入ります...</div>
+                    <a id="modal-youtube-link" href="#" target="_blank" style="display:none;">WATCH ON YOUTUBE</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- サウンドマネージャー (Web Audio APIによる電子音合成) ---
+        const SoundManager = {
+            ctx: null,
+            init: function() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            playTransition: function() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                // サイバーな空間移動音（シュゥゥゥン）
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.4);
+                
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                
+                osc.start(now);
+                osc.stop(now + 0.4);
+            },
+            playSelect: function() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                // ロックオン確認音（ピピッ）
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(1200, now);
+                osc.frequency.setValueAtTime(2400, now + 0.05); // ピ・ピと上がる
+                
+                gain.gain.setValueAtTime(0.05, now);
+                gain.gain.setValueAtTime(0, now + 0.1);
+                
+                osc.start(now);
+                osc.stop(now + 0.1);
+            },
+            playCancel: function() {
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                
+                // キャンセル音（ポッ）
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.linearRampToValueAtTime(150, now + 0.15);
+                
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+        };
+
+        // --- GLOBAL VARIABLES ---
+        let currentSelectedMesh = null;
+        let isIdleMode = false;
+        let animationSequence = null;
+        let lastInteractionTime = Date.now();
+        let currentLayout = 'spiral';
+        let isAnimating = false;
+
+        // --- 設定パラメータ ---
+        const CONFIG = {
+            totalItems: 80,
+            loopRange: 40,
+            
+            inner: {
+                radius: 10,
+                verticalStep: 1.5,
+                angleStep: 0.6,
+                width: 4,
+                height: 2.5,
+            },
+
+            outer: {
+                radius: 18,
+                verticalStep: 1.5,
+                angleStep: 0.2,
+                width: 6,
+                height: 0.8,
+            },
+
+            tiltX: 0.2,
+            tiltZ: 0.3,
+
+            idleThreshold: 15000, 
+            transitionDuration: 2000, 
+            displayDuration: 5000, 
+        };
+
+        // --- HTMLからデータをパースしてリスト化 ---
+        const ARTWORKS_DATA = []; 
+
+        const sourceSection = document.getElementById('gallery-source-data');
+        if (sourceSection) {
+            const articles = sourceSection.querySelectorAll('article');
+            articles.forEach(article => {
+                const index = parseInt(article.dataset.index);
+                const imageUrl = article.dataset.imageUrl; 
+                const youtubeUrl = article.dataset.youtubeUrl || "";
+                const title = article.querySelector('h3').textContent;
+                const desc = article.querySelector('p').textContent;
+                
+                ARTWORKS_DATA[index - 1] = {
+                    id: index, 
+                    imageUrl: imageUrl,
+                    title: title,
+                    desc: desc,
+                    youtubeUrl: youtubeUrl
+                };
+            });
+        }
+
+        // --- UI要素 ---
+        const menuBtn = document.getElementById('menu-btn');
+        const menuOverlay = document.getElementById('menu-overlay');
+        const closeBtn = document.getElementById('close-btn');
+        const thumbGrid = document.getElementById('thumb-grid');
+        const modal = document.getElementById('modal');
+        const modalImage = document.getElementById('modal-image');
+        const modalTitle = document.getElementById('modal-title');
+        const modalDesc = document.getElementById('modal-desc');
+        const modalYoutubeLink = document.getElementById('modal-youtube-link');
+        const modalClose = document.getElementById('modal-close');
+        const layoutBtns = document.querySelectorAll('.layout-btn');
+        const hintEl = document.getElementById('interaction-hint');
+        const focusedBg = document.getElementById('focused-bg'); 
+
+        // --- メニュー生成 ---
+        for (let i = 1; i <= CONFIG.loopRange; i++) {
+            const div = document.createElement('div');
+            div.className = 'thumb-item';
+            
+            const dataIndex = i - 1; 
+            const data = ARTWORKS_DATA[dataIndex];
+            
+            div.innerHTML = `
+                <img src="${data.imageUrl}" loading="lazy" alt="${data.title}">
+                <div class="thumb-number">${i}</div>
+            `;
+            div.addEventListener('click', (e) => {
+                e.stopPropagation(); 
+                onMenuSelect(i);
+            });
+            thumbGrid.appendChild(div);
+        }
+
+        // --- UI イベント ---
+        menuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            menuOverlay.classList.add('active');
+            recordInteraction();
+        });
+        closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            menuOverlay.classList.remove('active');
+            recordInteraction();
+        });
+        modalClose.addEventListener('click', (e) => {
+            e.stopPropagation();
+            closeModal();
+            recordInteraction();
+        });
+        modal.addEventListener('click', (e) => {
+            if(e.target === modal) {
+                closeModal();
+                recordInteraction();
+            }
+        });
+
+        layoutBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const layout = btn.dataset.layout;
+                // 現在のレイアウトと違う場合だけ音を鳴らす
+                if (currentLayout !== layout) {
+                    SoundManager.playTransition();
+                }
+                updateLayout(layout);
+                recordInteraction(); 
+            });
+        });
+
+        function closeModal() {
+            modal.classList.remove('active');
+            if (hintEl) hintEl.classList.remove('active');
+            SoundManager.playCancel(); // モーダルを閉じた時の音
+        }
+
+        // --- シーン初期化 ---
+        const scene = new THREE.Scene();
+        const fogColor = 0x020408; 
+        scene.fog = new THREE.FogExp2(fogColor, 0.005);
+
+        const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(30, 15, 40);
+        
+        const headLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        headLight.position.set(0, 0, 1); 
+        camera.add(headLight);
+        scene.add(camera);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.3;
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.8;
+        controls.minDistance = 2;
+        controls.maxDistance = 300; 
+
+        // --- サイバーグリッド (床) ---
+        const gridHelper = new THREE.GridHelper(200, 50, 0x00f3ff, 0x0a1020);
+        gridHelper.position.y = -30;
+        scene.add(gridHelper);
+
+        // --- 背景用ワイヤーフレーム演出 ---
+        const wireframeGroup = new THREE.Group();
+        scene.add(wireframeGroup);
+
+        const domeGeo = new THREE.IcosahedronGeometry(150, 2);
+        const domeMat = new THREE.MeshBasicMaterial({ 
+            color: 0x003366, 
+            wireframe: true, 
+            transparent: true, 
+            opacity: 0.08 
+        });
+        const domeMesh = new THREE.Mesh(domeGeo, domeMat);
+        wireframeGroup.add(domeMesh);
+
+        const ringGeo = new THREE.TorusGeometry(80, 0.5, 16, 100);
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0xbc13fe, transparent: true, opacity: 0.3, wireframe: true });
+        
+        const ring1 = new THREE.Mesh(ringGeo, ringMat);
+        ring1.rotation.x = Math.PI / 2;
+        ring1.userData = { rotSpeed: { x: 0.002, y: 0.001, z: 0 }};
+        wireframeGroup.add(ring1);
+
+        const ring2 = new THREE.Mesh(ringGeo, ringMat);
+        ring2.rotation.x = Math.PI / 3;
+        ring2.scale.set(0.8, 0.8, 0.8);
+        ring2.userData = { rotSpeed: { x: -0.002, y: 0, z: 0.001 }};
+        wireframeGroup.add(ring2);
+
+        const floatGeos = [
+            new THREE.OctahedronGeometry(1, 0),
+            new THREE.TetrahedronGeometry(1, 0),
+            new THREE.IcosahedronGeometry(1, 0)
+        ];
+        
+        for(let i=0; i<40; i++) {
+            const geo = floatGeos[Math.floor(Math.random() * floatGeos.length)];
+            const mat = new THREE.MeshBasicMaterial({ 
+                color: Math.random() > 0.5 ? 0x00f3ff : 0xff0055, 
+                wireframe: true, 
+                transparent: true, 
+                opacity: 0.4 
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(
+                (Math.random() - 0.5) * 200,
+                (Math.random() - 0.5) * 100,
+                (Math.random() - 0.5) * 200
+            );
+            mesh.scale.setScalar(Math.random() * 2 + 1);
+            mesh.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, 0);
+            
+            mesh.userData = {
+                floatSpeed: Math.random() * 0.05 + 0.01,
+                floatOffset: Math.random() * Math.PI * 2,
+                rotSpeed: {
+                    x: (Math.random() - 0.5) * 0.02,
+                    y: (Math.random() - 0.5) * 0.02
+                },
+                initialY: mesh.position.y
+            };
+            wireframeGroup.add(mesh);
+        }
+
+        // --- ライト ---
+        const ambientLight = new THREE.AmbientLight(0xffffff, 2.0); 
+        scene.add(ambientLight);
+
+        const pointLight = new THREE.PointLight(0xff0055, 1000, 300);
+        pointLight.position.set(30, 30, 30);
+        scene.add(pointLight);
+
+        const pointLight2 = new THREE.PointLight(0x00f3ff, 1000, 300);
+        pointLight2.position.set(-30, -20, -30);
+        scene.add(pointLight2);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
+        dirLight.position.set(50, 50, 50);
+        scene.add(dirLight);
+
+        const bottomLight = new THREE.DirectionalLight(0x0033ff, 1.5);
+        bottomLight.position.set(0, -50, 0);
+        scene.add(bottomLight);
+
+        // --- ジオメトリ生成 ---
+        function createCurvedPlane(width, height, radius, segments = 20) {
+            const geometry = new THREE.PlaneGeometry(width, height, segments, 1);
+            const pos = geometry.attributes.position;
+            
+            for (let i = 0; i < pos.count; i++) {
+                const x = pos.getX(i);
+                const y = pos.getY(i);
+                const angle = x / radius;
+                const newX = Math.sin(angle) * radius;
+                const newZ = -(radius - Math.cos(angle) * radius);
+                pos.setXYZ(i, newX, y, newZ);
+            }
+            
+            geometry.computeVertexNormals();
+            geometry.computeBoundingBox();
+            geometry.computeBoundingSphere();
+            return geometry;
+        }
+
+        function createLabelTexture(index) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = 'rgba(0, 20, 40, 0.8)';
+            ctx.strokeStyle = '#00f3ff';
+            ctx.lineWidth = 4;
+            
+            ctx.beginPath();
+            ctx.moveTo(10, 0);
+            ctx.lineTo(canvas.width - 10, 0);
+            ctx.lineTo(canvas.width, 20);
+            ctx.lineTo(canvas.width, canvas.height);
+            ctx.lineTo(10, canvas.height);
+            ctx.lineTo(0, canvas.height - 20);
+            ctx.lineTo(0, 0);
+            ctx.closePath();
+            
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.font = 'bold 48px "Courier New", monospace';
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = "#00f3ff";
+            ctx.shadowBlur = 10;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            const numStr = String(index).padStart(3, '0');
+            ctx.fillText(`DATA_${numStr}`, 30, canvas.height / 2);
+            ctx.shadowBlur = 0; 
+
+            ctx.fillStyle = 'rgba(255, 0, 85, 0.8)';
+            for(let k=0; k<15; k++) {
+                const w = Math.random() * 5 + 2;
+                ctx.fillRect(380 + k*8, 30, w, 68);
+            }
+            
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.colorSpace = THREE.SRGBColorSpace;
+            return texture;
+        }
+
+        const labelTextures = [];
+        for (let i = 1; i <= CONFIG.loopRange; i++) {
+            labelTextures.push(createLabelTexture(i));
+        }
+
+        // --- オブジェクト管理 ---
+        const mainGroup = new THREE.Group();
+        scene.add(mainGroup);
+        // 全体の傾き設定（レイアウトによって変更するため初期化のみ）
+        mainGroup.rotation.z = CONFIG.tiltZ;
+        mainGroup.rotation.x = CONFIG.tiltX;
+
+        // Texture Loader setup
+        const textureLoader = new THREE.TextureLoader();
+        textureLoader.setCrossOrigin('anonymous');
+
+        function createFallbackTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 64; canvas.height = 64;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#333';
+            ctx.fillRect(0,0,64,64);
+            ctx.strokeStyle = '#555';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(0,0,64,64);
+            ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(64,64); ctx.moveTo(64,0); ctx.lineTo(0,64); ctx.stroke();
+            const tex = new THREE.CanvasTexture(canvas);
+            return tex;
+        }
+        const fallbackTexture = createFallbackTexture();
+
+
+        const innerGeometry = createCurvedPlane(CONFIG.inner.width, CONFIG.inner.height, CONFIG.inner.radius);
+        const outerGeometry = createCurvedPlane(CONFIG.outer.width, CONFIG.outer.height, CONFIG.outer.radius * 1.5, 30);
+        
+        const interactableObjects = []; 
+        const allMeshes = []; 
+
+        // --- メッシュ生成 ---
+        for (let i = 0; i < CONFIG.totalItems; i++) {
+            const dataIndex = i % CONFIG.loopRange;
+            const data = ARTWORKS_DATA[dataIndex];
+            const imageUrl = data.imageUrl; 
+            
+            const tex = textureLoader.load(imageUrl, 
+                undefined, 
+                undefined, 
+                (err) => { 
+                    if(meshImg.material) {
+                        meshImg.material.map = fallbackTexture;
+                        meshImg.material.emissiveMap = null; 
+                        meshImg.material.needsUpdate = true;
+                    }
+                }
+            );
+            tex.colorSpace = THREE.SRGBColorSpace; 
+
+            const matImage = new THREE.MeshStandardMaterial({
+                map: tex,
+                side: THREE.DoubleSide,
+                color: 0xffffff,
+                emissive: 0xffffff, 
+                emissiveMap: tex,   
+                emissiveIntensity: 1.0, 
+                roughness: 0.4,
+                metalness: 0.1
+            });
+
+            const meshImg = new THREE.Mesh(innerGeometry, matImage);
+            
+            meshImg.userData = {
+                id: data.id, 
+                dataIndex: dataIndex,
+                type: 'image',
+                isSelected: false,
+                originalEmissive: 0xffffff, 
+                originalIntensity: 1.0,     
+                imageUrl: imageUrl,
+                title: data.title,
+                desc: data.desc,
+                youtubeUrl: data.youtubeUrl
+            };
+
+            const edges = new THREE.EdgesGeometry(innerGeometry, 30); 
+            const line = new THREE.LineSegments(
+                edges, 
+                new THREE.LineBasicMaterial({ 
+                    color: 0x00ffff, 
+                    transparent: false,
+                    opacity: 1.0,
+                    blending: THREE.AdditiveBlending 
+                })
+            );
+            meshImg.add(line);
+
+            mainGroup.add(meshImg);
+            interactableObjects.push(meshImg);
+            allMeshes.push({ mesh: meshImg, index: i, type: 'image' });
+
+            // --- ラベルメッシュ ---
+            const labelLoopIndex = (i % CONFIG.loopRange); 
+            const matLabel = new THREE.MeshBasicMaterial({
+                map: labelTextures[labelLoopIndex],
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.9,
+                blending: THREE.AdditiveBlending, 
+                depthWrite: false 
+            });
+            const meshLabel = new THREE.Mesh(outerGeometry, matLabel);
+            meshLabel.userData = { index: i, type: 'label' };
+
+            const guidePoints = [new THREE.Vector3(0,0,0), new THREE.Vector3(0,0,-4)];
+            const guideGeo = new THREE.BufferGeometry().setFromPoints(guidePoints);
+            const guideLine = new THREE.Line(guideGeo, new THREE.LineBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.5 }));
+            meshLabel.add(guideLine);
+
+            mainGroup.add(meshLabel);
+            allMeshes.push({ mesh: meshLabel, index: i, type: 'label' });
+        }
+
+        // --- レイアウト計算ロジック ---
+        function getTransform(layout, index, type) {
+            const t = { x:0, y:0, z:0, rotX:0, rotY:0, rotZ:0 };
+            const total = CONFIG.totalItems;
+
+            if (layout === 'spiral') {
+                const isImage = (type === 'image');
+                const cfg = isImage ? CONFIG.inner : CONFIG.outer;
+                const angle = isImage ? (cfg.angleStep * index) : (-cfg.angleStep * index + Math.PI);
+                const y = (cfg.verticalStep * index) - (total * cfg.verticalStep / 2);
+                const radius = cfg.radius;
+                t.x = Math.cos(angle) * radius;
+                t.y = y;
+                t.z = Math.sin(angle) * radius;
+                t.useLookAt = true;
+                t.lookAtTarget = new THREE.Vector3(0, y, 0);
+
+            } else if (layout === 'cylinder') {
+                const columns = 16;
+                const rows = Math.ceil(total / columns);
+                const colIndex = index % columns;
+                const rowIndex = Math.floor(index / columns);
+                const radius = 40;
+                const angle = (colIndex / columns) * Math.PI * 2;
+                const verticalStep = 6.0;
+                const y = (rowIndex * verticalStep) - ((rows * verticalStep) / 2) + (verticalStep / 2);
+                
+                t.x = Math.cos(angle) * radius;
+                t.y = y;
+                t.z = Math.sin(angle) * radius;
+                
+                if (type === 'image') {
+                    t.y = y;
+                } else {
+                    t.y = y - 3.5; 
+                }
+                t.useLookAt = true;
+                t.lookAtTarget = new THREE.Vector3(0, y, 0);
+
+            } else if (layout === 'circle') {
+                const tiers = 3;
+                const itemsPerTier = Math.ceil(total / tiers);
+                const tierIndex = Math.floor(index / itemsPerTier); 
+                const baseRadius = 25;
+                const radiusStep = 15;
+                const radius = baseRadius + (tierIndex * radiusStep);
+                const indexInTier = index % itemsPerTier;
+                const angle = (indexInTier / itemsPerTier) * Math.PI * 2; 
+                const offsetAngle = tierIndex * (Math.PI / 4); 
+                t.x = Math.cos(angle + offsetAngle) * radius;
+                t.z = Math.sin(angle + offsetAngle) * radius;
+                if (type === 'image') {
+                    t.y = 0;
+                } else {
+                    t.y = -4; 
+                }
+                t.useLookAt = true;
+                t.lookAtTarget = new THREE.Vector3(0, type === 'image' ? 0 : -4, 0);
+
+            } else if (layout === 'cascade') {
+                // 画面全体に一覧化される壁（グリッド）レイアウト
+                const columns = 8; // 1行あたり8枚
+                const spacingX = 4.5;
+                const spacingY = 3.5;
+                
+                const colIndex = index % columns;
+                const rowIndex = Math.floor(index / columns);
+                const rows = Math.ceil(total / columns);
+
+                const x = (colIndex * spacingX) - ((columns - 1) * spacingX / 2);
+                const y = ((rows - 1) * spacingY / 2) - (rowIndex * spacingY); 
+                const z = 0; // 壁の基準Z位置
+
+                t.x = x;
+                t.y = y;
+                t.z = z;
+
+                if (type !== 'image') {
+                    t.y -= 1.4; // ラベルを少し下に
+                    t.z += 0.2; // ラベルを少し手前に
+                }
+                
+                t.useLookAt = false;
+                t.rotY = 0; // まっすぐ正面を向かせる
+
+            } else if (layout === 'sphere') {
+                const phi = Math.acos(-1 + (2 * index) / total);
+                const theta = Math.sqrt(total * Math.PI) * phi;
+                const r = 25;
+
+                t.x = r * Math.cos(theta) * Math.sin(phi);
+                t.y = r * Math.sin(theta) * Math.sin(phi);
+                t.z = r * Math.cos(phi);
+
+                if (type !== 'image') {
+                    const scale = 0.9;
+                    t.x *= scale;
+                    t.y *= scale;
+                    t.z *= scale;
+                }
+
+                t.useLookAt = true;
+                t.lookAtTarget = new THREE.Vector3(0, 0, 0);
+            }
+
+            return t;
+        }
+
+        // --- レイアウト適用・アニメーション ---
+        const LAYOUT_CAMERA = {
+            spiral: {
+                pos: new THREE.Vector3(30, 15, 40),
+                target: new THREE.Vector3(0, 0, 0)
+            },
+            cylinder: {
+                pos: new THREE.Vector3(0, 0, 80), 
+                target: new THREE.Vector3(0, 0, 0)
+            },
+            circle: {
+                pos: new THREE.Vector3(0, 80, 60),
+                target: new THREE.Vector3(0, 0, 0)
+            },
+            cascade: {
+                pos: new THREE.Vector3(0, 0, 30), // 壁から少し離れた位置
+                target: new THREE.Vector3(0, 0, 0) 
+            },
+            sphere: {
+                pos: new THREE.Vector3(0, 0, 80), 
+                target: new THREE.Vector3(0, 0, 0)
+            }
+        };
+        
+        function updateLayout(layout, duration = 1.5) {
+            currentLayout = layout;
+
+            layoutBtns.forEach(btn => {
+                if(btn.dataset.layout === layout) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+
+            // ★重要：Cascadeモードの時だけ、全体の傾き（チルト）を真っ直ぐに直す
+            if (layout === 'cascade') {
+                gsap.to(mainGroup.rotation, {
+                    x: 0, z: 0, duration: duration, ease: "power2.inOut"
+                });
+            } else {
+                gsap.to(mainGroup.rotation, {
+                    x: CONFIG.tiltX, z: CONFIG.tiltZ, duration: duration, ease: "power2.inOut"
+                });
+            }
+
+            // 常にOrbitControlsを有効にし、操作方法をレイアウトに合わせて切り替える
+            controls.enabled = true;
+            controls.enableZoom = true;
+            
+            if (layout === 'cascade') {
+                // CASCADEモード: パン（平行移動）をメイン操作にする
+                controls.autoRotate = false;
+                controls.screenSpacePanning = true; 
+                // マウス: 左ドラッグ=パン, 右ドラッグ=回転
+                controls.mouseButtons = {
+                    LEFT: THREE.MOUSE.PAN,
+                    MIDDLE: THREE.MOUSE.DOLLY,
+                    RIGHT: THREE.MOUSE.ROTATE
+                };
+                // タッチ: 1本指=パン, 2本指=ズーム＆回転
+                controls.touches = {
+                    ONE: THREE.TOUCH.PAN,
+                    TWO: THREE.TOUCH.DOLLY_ROTATE
+                };
+            } else {
+                // 他のモード: オービット（回転）をメイン操作にする
+                controls.autoRotate = true;
+                controls.screenSpacePanning = false; 
+                // マウス: 左ドラッグ=回転, 右ドラッグ=パン
+                controls.mouseButtons = {
+                    LEFT: THREE.MOUSE.ROTATE,
+                    MIDDLE: THREE.MOUSE.DOLLY,
+                    RIGHT: THREE.MOUSE.PAN
+                };
+                // タッチ: 1本指=回転, 2本指=ズーム＆パン
+                controls.touches = {
+                    ONE: THREE.TOUCH.ROTATE,
+                    TWO: THREE.TOUCH.DOLLY_PAN
+                };
+            }
+
+            allMeshes.forEach(item => {
+                const target = getTransform(layout, item.index, item.type);
+                const mesh = item.mesh;
+
+                let delay = 0;
+                let easeStr = "power2.inOut";
+                
+                if (layout === 'cascade') {
+                    // CASCADEのときだけ、ランダムなタイミングで画面外から飛んでくる
+                    delay = Math.random() * 0.8; 
+                    easeStr = "back.out(1.2)"; 
+                    
+                    if (!currentSelectedMesh) {
+                         const startZ = Math.random() > 0.5 ? 50 : -100;
+                         const startY = target.y + (Math.random() - 0.5) * 50;
+                         gsap.set(mesh.position, { x: target.x, y: startY, z: startZ });
+                    }
+                }
+
+                gsap.to(mesh.position, {
+                    x: target.x, y: target.y, z: target.z,
+                    duration: duration, 
+                    delay: delay,
+                    ease: easeStr
+                });
+
+                const dummy = new THREE.Object3D();
+                dummy.position.set(target.x, target.y, target.z);
+                
+                if (target.useLookAt) {
+                    dummy.lookAt(target.lookAtTarget);
+                    // Cascade以外は外側を向くように裏返す
+                    if (layout !== 'cascade') {
+                        dummy.rotateY(Math.PI); 
+                    }
+                } else {
+                    dummy.rotation.set(target.rotX || 0, target.rotY || 0, target.rotZ || 0);
+                }
+
+                gsap.to(mesh.quaternion, {
+                    x: dummy.quaternion.x, y: dummy.quaternion.y, z: dummy.quaternion.z, w: dummy.quaternion.w,
+                    duration: duration, 
+                    delay: delay,
+                    ease: easeStr
+                });
+            });
+
+            if (!currentSelectedMesh) {
+                const camSetting = LAYOUT_CAMERA[layout];
+                if (camSetting) {
+                    gsap.to(camera.position, {
+                        x: camSetting.pos.x, y: camSetting.pos.y, z: camSetting.pos.z,
+                        duration: duration, ease: "power2.inOut"
+                    });
+                    gsap.to(controls.target, {
+                        x: camSetting.target.x, y: camSetting.target.y, z: camSetting.target.z,
+                        duration: duration, ease: "power2.inOut"
+                    });
+                }
+            }
+        }
+
+        updateLayout('spiral', 0);
+
+
+        // --- アイドル / アニメーションループ管理 ---
+        function recordInteraction() {
+            lastInteractionTime = Date.now();
+            
+            if (isIdleMode) {
+                console.log("Wake up!");
+                isIdleMode = false;
+                
+                if (animationSequence) {
+                    clearTimeout(animationSequence);
+                    animationSequence = null;
+                }
+                updateLayout('spiral', 1.0);
+            }
+        }
+
+        function runIdleSequence(step = 0) {
+            if (!isIdleMode) return;
+
+            const sequence = [
+                { layout: 'cylinder', wait: CONFIG.displayDuration },
+                { layout: 'cascade', wait: CONFIG.displayDuration },
+                { layout: 'sphere', wait: CONFIG.displayDuration },
+                { layout: 'spiral', wait: CONFIG.displayDuration }
+            ];
+            
+            const currentStep = sequence[step % sequence.length];
+            
+            updateLayout(currentStep.layout, CONFIG.transitionDuration / 1000);
+
+            animationSequence = setTimeout(() => {
+                runIdleSequence(step + 1);
+            }, CONFIG.transitionDuration + currentStep.wait);
+        }
+
+        setInterval(() => {
+            if (!isIdleMode) {
+                const timeSinceInteraction = Date.now() - lastInteractionTime;
+                if (timeSinceInteraction > CONFIG.idleThreshold) {
+                    console.log("Idle mode started");
+                    isIdleMode = true;
+                    runIdleSequence(0); 
+                }
+            }
+        }, 1000);
+
+
+        // --- インタラクション制御 ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2(); 
+        
+        let isDragging = false;
+        let startX = 0;
+        let startY = 0;
+        let dragStartTime = 0;
+
+        const canvas = renderer.domElement;
+
+        canvas.addEventListener('pointerdown', (e) => {
+            SoundManager.init(); // 最初のタップ/クリックでAudioContextを有効化
+            isDragging = false;
+            startX = e.clientX;
+            startY = e.clientY;
+            dragStartTime = Date.now();
+            recordInteraction();
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            const dist = Math.sqrt(Math.pow(e.clientX - startX, 2) + Math.pow(e.clientY - startY, 2));
+            if (dist > 10) { 
+                isDragging = true;
+            }
+            recordInteraction();
+        });
+        
+        canvas.addEventListener('wheel', () => recordInteraction());
+
+        canvas.addEventListener('pointerup', (e) => {
+            const timeDiff = Date.now() - dragStartTime;
+            if (timeDiff < 300) { 
+                isDragging = false;
+            }
+
+            if (!isDragging) {
+                onClick(e);
+            }
+        });
+
+        function onClick(event) {
+            if (event.target !== canvas) return;
+            
+            const rect = canvas.getBoundingClientRect();
+            mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(interactableObjects, true);
+
+            if (intersects.length > 0) {
+                const object = intersects[0].object;
+                handleObjectClick(object);
+            } else {
+                deselectCurrent();
+            }
+        }
+
+        function handleObjectClick(object) {
+            let targetMesh = object;
+            if (!targetMesh.userData || !targetMesh.userData.id) {
+                if (targetMesh.parent && targetMesh.parent.userData && targetMesh.parent.userData.id) {
+                    targetMesh = targetMesh.parent;
+                } else {
+                    return; 
+                }
+            }
+
+            if (currentSelectedMesh === targetMesh) {
+                showPopup(targetMesh.userData);
+                SoundManager.playSelect(); // ポップアップを開く時の音
+            } else {
+                deselectCurrent();
+                selectMesh(targetMesh);
+                moveCameraToMesh(targetMesh);
+                SoundManager.playSelect(); // パネルを選択した時の音
+            }
+        }
+
+        function selectMesh(mesh) {
+            currentSelectedMesh = mesh;
+            mesh.userData.isSelected = true;
+            if (mesh.material && mesh.material.emissive) {
+                mesh.material.emissive.setHex(0xff0000);
+                mesh.material.emissiveIntensity = 1.2;
+            }
+            if (hintEl) hintEl.classList.add('active'); 
+            
+            if (focusedBg && mesh.userData.imageUrl) {
+                focusedBg.style.backgroundImage = `url(${mesh.userData.imageUrl})`;
+                focusedBg.classList.add('active');
+            }
+        }
+
+        function deselectCurrent() {
+            if (currentSelectedMesh) {
+                SoundManager.playCancel(); // 選択を解除した時の音
+
+                if (currentSelectedMesh.material && currentSelectedMesh.material.emissive) {
+                    currentSelectedMesh.material.emissive.setHex(currentSelectedMesh.userData.originalEmissive);
+                    currentSelectedMesh.material.emissiveIntensity = currentSelectedMesh.userData.originalIntensity;
+                }
+                currentSelectedMesh.userData.isSelected = false;
+                currentSelectedMesh = null;
+                
+                if (currentLayout !== 'cascade') {
+                    controls.autoRotate = true;
+                }
+
+                // すべてのモードで、選択解除時は全体の俯瞰位置（初期位置）に戻る
+                const camSetting = LAYOUT_CAMERA[currentLayout];
+                if (camSetting) {
+                    gsap.to(camera.position, {
+                        x: camSetting.pos.x, y: camSetting.pos.y, z: camSetting.pos.z,
+                        duration: 1.5, ease: "power2.inOut"
+                    });
+                    gsap.to(controls.target, {
+                        x: camSetting.target.x, y: camSetting.target.y, z: camSetting.target.z,
+                        duration: 1.5, ease: "power2.inOut"
+                    });
+                }
+            }
+            if (hintEl) hintEl.classList.remove('active'); 
+            if (focusedBg) { focusedBg.classList.remove('active'); }
+        }
+
+        function showPopup(userData) {
+            modalImage.src = userData.imageUrl;
+            modalTitle.textContent = userData.title;
+            modalDesc.textContent = userData.desc;
+            
+            if (userData.youtubeUrl) {
+                modalYoutubeLink.href = userData.youtubeUrl;
+                modalYoutubeLink.style.display = 'inline-block';
+            } else {
+                modalYoutubeLink.style.display = 'none';
+            }
+
+            const textContainer = document.getElementById('modal-text-container');
+            if(textContainer) textContainer.scrollTop = 0;
+
+            modal.classList.add('active');
+            if (hintEl) hintEl.classList.remove('active'); 
+        }
+
+        // --- カメラ移動ロジック ---
+        function onMenuSelect(id) {
+            const targetMesh = interactableObjects.find(obj => obj.userData.id === id);
+            if (targetMesh) {
+                menuOverlay.classList.remove('active');
+                setTimeout(() => {
+                    handleObjectClick(targetMesh);
+                }, 300);
+            }
+        }
+
+        function moveCameraToMesh(mesh) {
+            if (isAnimating) return;
+            isAnimating = true;
+
+            controls.autoRotate = false;
+            controls.enabled = false;
+            
+            const targetPos = new THREE.Vector3();
+            mesh.getWorldPosition(targetPos);
+
+            const quaternion = new THREE.Quaternion();
+            mesh.getWorldQuaternion(quaternion);
+            const normal = new THREE.Vector3(0, 0, 1);
+            normal.applyQuaternion(quaternion);
+
+            const dist = 6.0; 
+            const cameraPos = targetPos.clone().add(normal.multiplyScalar(dist));
+            
+            gsap.to(camera.position, {
+                duration: 1.5,
+                x: cameraPos.x,
+                y: cameraPos.y,
+                z: cameraPos.z,
+                ease: "power2.inOut"
+            });
+
+            gsap.to(controls.target, {
+                duration: 1.5,
+                x: targetPos.x,
+                y: targetPos.y,
+                z: targetPos.z,
+                ease: "power2.inOut",
+                onComplete: () => {
+                    isAnimating = false;
+                    controls.enabled = true;
+                }
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // 全モードでOrbitControlsによるカメラ操作を有効化
+            if (controls.enabled) {
+                controls.update();
+            }
+            
+            if(wireframeGroup) {
+                wireframeGroup.rotation.y += 0.0005;
+                wireframeGroup.children.forEach(mesh => {
+                    if(mesh.userData.rotSpeed) {
+                        mesh.rotation.x += mesh.userData.rotSpeed.x;
+                        mesh.rotation.y += mesh.userData.rotSpeed.y;
+                        if(mesh.userData.z) mesh.rotation.z += mesh.userData.rotSpeed.z;
+                    }
+                    if(mesh.userData.floatSpeed) {
+                        mesh.position.y = mesh.userData.initialY + Math.sin(Date.now() * 0.001 * mesh.userData.floatSpeed + mesh.userData.floatOffset) * 5;
+                    }
+                });
+            }
+
+            if (currentSelectedMesh && currentSelectedMesh.material && currentSelectedMesh.material.emissive) {
+                const time = Date.now() * 0.005;
+                currentSelectedMesh.material.emissiveIntensity = 1.2 + Math.sin(time) * 0.5;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+
+    </script>
+</body>
+</html>
